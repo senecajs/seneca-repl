@@ -3,6 +3,9 @@
 
 const tmx = parseInt(process.env.TIMEOUT_MULTIPLIER, 10) || 1
 
+const { describe, it } = require('node:test')
+const assert = require('node:assert/strict')
+
 const Util = require('util')
 const Net = require('net')
 
@@ -65,11 +68,10 @@ describe('repl', function () {
       .quiet()
 
     try {
-      await new Promise((resolve, reject) => {
-        si.error((err) => {
-          expect(err.message).toContain('EADDRINUSE')
-          resolve()
-        })
+      // The error handler only passes the error on: a failed check inside
+      // it would not reach the test.
+      const err = await new Promise((resolve, reject) => {
+        si.error(resolve)
           .use(
             { tag: 'a', define: Plugin },
             { host: '127.0.0.1', port: 60606, depth: 1 },
@@ -82,6 +84,7 @@ describe('repl', function () {
           // .use('..$b', { host: '127.0.0.1', port: 60606, depth: 1 })
           .ready(reject)
       })
+      assertIncludes(err.message, 'EADDRINUSE')
     } finally {
       await si.close()
     }
@@ -96,8 +99,8 @@ describe('repl', function () {
         context: { seneca: si },
         options: {},
         respond: (err, out) => {
-          expect(err).toBeNull()
-          expect(out).toEqual('foo')
+          assert.equal(err, null)
+          assert.equal(out, 'foo')
         },
       })
     } finally {
@@ -114,8 +117,8 @@ describe('repl', function () {
         context: { seneca: si },
         options: {},
         respond: (err, out) => {
-          expect(err).toBeNull()
-          expect(out).toEqual('Inspection depth set to 4')
+          assert.equal(err, null)
+          assert.equal(out, 'Inspection depth set to 4')
         },
       })
     } finally {
@@ -132,8 +135,8 @@ describe('repl', function () {
         context: { seneca: si, foo: { x: 1 } },
         options: {},
         respond: (err, out) => {
-          expect(err).toBeNull()
-          expect(out).toEqual('{"x":1}')
+          assert.equal(err, null)
+          assert.equal(out, '{"x":1}')
         },
       })
     } finally {
@@ -164,7 +167,20 @@ describe('repl', function () {
           // console.log('QQQ data')
           result = data.toString('ascii')
           // console.log('R=',result)
-          expect(result).toContain('version')
+
+          // A failed check in this handler rejects the test, and closes
+          // the instance so that the process exits.
+          try {
+            assertIncludes(result, 'version')
+
+            if (!first) {
+              // console.log(result)
+              assertIncludes(result, 'seneca')
+            }
+          } catch (err) {
+            sock.destroy()
+            return si.close(() => bad(err))
+          }
 
           if (first) {
             setTimeout(function () {
@@ -172,8 +188,6 @@ describe('repl', function () {
               sock.write('this\n')
             }, 50 * tmx)
           } else {
-            // console.log(result)
-            expect(result).toContain('seneca')
             // sock.write('seneca.quit\n')
             sock.destroy()
             sock.removeAllListeners('data')
@@ -199,14 +213,14 @@ describe('repl', function () {
     let replres0 = await si.post('sys:repl,use:repl', { id: 'foo' })
 
     // console.log(replres0)
-    expect(replres0.ok).toEqual(true)
+    assert.equal(replres0.ok, true)
 
     let res = await si.post('sys:repl,send:cmd', {
       id: 'foo',
       cmd: '1+2', // newline not required
     })
 
-    expect(res.out).toEqual('3\n')
+    assert.equal(res.out, '3\n')
 
     res = await si.post('sys:repl,send:cmd', {
       id: 'foo',
@@ -214,7 +228,8 @@ describe('repl', function () {
     })
 
     // console.log('RES0',res)
-    expect(res.out).toEqual(
+    assert.equal(
+      res.out,
       "{ sys: 'repl', echo: true, x: 1, 'repl$': true, 'fatal$': false }\n",
     )
 
@@ -224,14 +239,15 @@ describe('repl', function () {
     })
 
     // console.log('RES1',res)
-    expect(res.out).toEqual(
+    assert.equal(
+      res.out,
       "{ sys: 'repl', echo: true, x: 2, 'repl$': true, 'fatal$': false }\n",
     )
 
     let replres1 = await si.post('sys:repl,use:repl', { id: 'foo' })
 
     // console.log(replres1)
-    expect(replres1.ok).toEqual(true)
+    assert.equal(replres1.ok, true)
 
     res = await si.post('sys:repl,send:cmd', {
       id: 'foo',
@@ -239,7 +255,8 @@ describe('repl', function () {
     })
 
     // console.log('RES2',res)
-    expect(res.out).toEqual(
+    assert.equal(
+      res.out,
       "{ sys: 'repl', echo: true, x: 11, 'repl$': true, 'fatal$': false }\n",
     )
 
@@ -249,14 +266,15 @@ describe('repl', function () {
     })
 
     // console.log('RES3',res)
-    expect(res.out).toEqual(
+    assert.equal(
+      res.out,
       "{ sys: 'repl', echo: true, x: 22, 'repl$': true, 'fatal$': false }\n",
     )
 
     let replres2 = await si.post('sys:repl,use:repl', { id: 'bar' })
 
     // console.log(replres1)
-    expect(replres2.ok).toEqual(true)
+    assert.equal(replres2.ok, true)
 
     res = await si.post('sys:repl,send:cmd', {
       id: 'bar',
@@ -264,7 +282,8 @@ describe('repl', function () {
     })
 
     // console.log('RES2',res)
-    expect(res.out).toEqual(
+    assert.equal(
+      res.out,
       "{ sys: 'repl', echo: true, x: 111, 'repl$': true, 'fatal$': false }\n",
     )
 
@@ -274,7 +293,8 @@ describe('repl', function () {
     })
 
     // console.log('RES3',res)
-    expect(res.out).toEqual(
+    assert.equal(
+      res.out,
       "{ sys: 'repl', echo: true, x: 222, 'repl$': true, 'fatal$': false }\n",
     )
 
@@ -290,10 +310,10 @@ describe('repl', function () {
     try {
       // Without an id, both messages use <host>~<port>.
       const created = await si.post('sys:repl,use:repl')
-      expect(created.repl.id).toEqual('127.0.0.1~30303')
+      assert.equal(created.repl.id, '127.0.0.1~30303')
 
       const res = await si.post('sys:repl,send:cmd', { cmd: '40+2' })
-      expect(res).toEqual({ ok: true, out: '42\n' })
+      assert.deepEqual(res, { ok: true, out: '42\n' })
 
       let err = null
       try {
@@ -301,8 +321,8 @@ describe('repl', function () {
       } catch (e) {
         err = e
       }
-      expect(err.code).toEqual('unknown-repl')
-      expect(err.message).toContain('REPL instance not found: nope.')
+      assert.equal(err.code, 'unknown-repl')
+      assertIncludes(err.message, 'REPL instance not found: nope.')
 
       err = null
       try {
@@ -310,7 +330,7 @@ describe('repl', function () {
       } catch (e) {
         err = e
       }
-      expect(err.code).toEqual('invalid-cmd')
+      assert.equal(err.code, 'invalid-cmd')
 
       // A session that has ended is not open.
       created.repl.input.end()
@@ -321,7 +341,7 @@ describe('repl', function () {
       } catch (e) {
         err = e
       }
-      expect(err.code).toEqual('invalid-status')
+      assert.equal(err.code, 'invalid-status')
     } finally {
       await si.close()
     }
@@ -361,12 +381,12 @@ describe('repl', function () {
     const c2 = client()
 
     try {
-      expect(await c1.send('hello')).toContain('version')
-      expect(await c2.send('hello')).toContain('version')
+      assertIncludes(await c1.send('hello'), 'version')
+      assertIncludes(await c2.send('hello'), 'version')
 
       // Each connection has its own session.
-      expect(await c1.send('v = 1')).toEqual('1\n')
-      expect(await c2.send('typeof v')).toEqual("'undefined'\n")
+      assert.equal(await c1.send('v = 1'), '1\n')
+      assert.equal(await c2.send('typeof v'), "'undefined'\n")
     } finally {
       // Closing while both clients are connected must not wait for them.
       await si.close()
@@ -377,6 +397,7 @@ describe('repl', function () {
 
   it(
     'interaction',
+    { timeout: 19999 * tmx },
     async function () {
       return new Promise((good, bad) => {
         Seneca({ legacy: false })
@@ -569,9 +590,9 @@ describe('repl', function () {
                 try {
                   if (null != step.expect) {
                     if ('string' === typeof step.expect) {
-                      expect(result).toContain(step.expect)
+                      assertIncludes(result, step.expect)
                     } else if (step.expect instanceof RegExp) {
-                      expect(result).toMatch(step.expect)
+                      assert.match(result, step.expect)
                     }
                   }
                 } catch (err) {
@@ -584,7 +605,7 @@ describe('repl', function () {
             sock.write('hello\n')
             setTimeout(function () {
               try {
-                expect(result).toContain('version')
+                assertIncludes(result, 'version')
               } catch (err) {
                 return fail(err)
               }
@@ -593,6 +614,16 @@ describe('repl', function () {
           })
       })
     },
-    19999 * tmx,
   )
 })
+
+
+// What jest's toContain checked on a string: text is a string that
+// includes part.
+function assertIncludes(text, part) {
+  assert.equal(typeof text, 'string')
+  assert.ok(
+    text.includes(part),
+    JSON.stringify(text) + ' does not include ' + JSON.stringify(part),
+  )
+}
