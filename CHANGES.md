@@ -67,11 +67,23 @@ published; its changes are part of this release.
 
 ### Development
 
-* Tests use jest 29. New tests for concurrent TCP sessions, close with
+* Tests use `node:test`. New tests for concurrent TCP sessions, close with
   connected clients, the default id, the error codes, `trace`, `log` and
   `.clear`. Tests listen on `127.0.0.1` only and close every instance
   they create. They load plugins by package name, use the `define`
   property for tagged plugin definitions, and no longer load promisify.
+* The tests moved from jest 29 to `node:test`. They run directly from
+  `test/` and load the plugin from `dist/`, as before, so build first.
+  The 11 tests are the same. `toEqual` is `equal` or `deepEqual`,
+  `toContain` on a string checks that it is a string that includes the
+  part, `toMatch` is `match`, `toBeNull` is `equal` to `null`, and the
+  jest timeout of `interaction` is a `timeout` option. The `fail-port`
+  test checks the error in the test, after the Seneca error handler has
+  passed it on, and a failed check in the socket handler of the `happy`
+  test fails the test and closes the instance. `npm test` prints a
+  coverage report of `src/` through the source maps of `dist/`, with no
+  threshold. jest and the `test-watch` script are removed. The
+  repository has an `.nvmrc` that selects Node.js 24.
 * TypeScript 5.9 and @types/node 24 (TypeScript 5.4 cannot compile with
   the current Node.js types).
 * devDependencies: seneca@^4.0.0, @seneca/entity@^29.0.0 (the entity

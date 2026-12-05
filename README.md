@@ -153,8 +153,11 @@ documentation, examples, extra testing, or new features, please get in
 touch.
 
 The plugin is written in TypeScript (`src/`) and compiled to `dist/`,
-which is committed. The tests use jest and run against Seneca 4
-(devDependency `seneca@^4.0.0`), on Node.js 24 or later.
+which is committed. The tests run on the Node.js test runner
+(`node:test`) with `node:assert/strict`, against Seneca 4 (devDependency
+`seneca@^4.0.0`), on Node.js 24 or later (`.nvmrc` selects 24). They
+load the plugin from `dist/`, so build first. `npm test` prints a
+coverage report of `src/`.
 
 ```sh
 npm install
