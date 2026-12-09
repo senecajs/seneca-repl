@@ -3,7 +3,7 @@
 How to move a service that uses the REPL from Seneca 3 to Seneca 4, and
 what changes for people typing at the REPL. The Seneca 4 changes
 themselves are described in the Seneca
-[migration guide](https://github.com/senecajs/seneca/blob/master/docs/how-to/migrate-from-seneca-3.md).
+[migration guide](https://github.com/senecajs/seneca/blob/main/docs/how-to/migrate-from-seneca-3.md).
 
 ## 1. Update Node.js and the packages
 

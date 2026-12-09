@@ -66,5 +66,5 @@ Seneca 4 and version 10 of the plugin need Node.js 24 or later
 
 ## See also
 
-* The Seneca [migration guide](https://github.com/senecajs/seneca/blob/master/docs/how-to/migrate-from-seneca-3.md).
+* The Seneca [migration guide](https://github.com/senecajs/seneca/blob/main/docs/how-to/migrate-from-seneca-3.md).
 * [Change log](../../CHANGES.md).

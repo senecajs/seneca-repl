@@ -239,5 +239,5 @@ for large values too:
 ## See also
 
 * [Commands](../reference/commands.md): every command and variable.
-* [Debug and inspect](https://github.com/senecajs/seneca/blob/master/docs/how-to/debug-and-inspect.md)
+* [Debug and inspect](https://github.com/senecajs/seneca/blob/main/docs/how-to/debug-and-inspect.md)
   in the Seneca documentation: the Seneca methods behind these commands.

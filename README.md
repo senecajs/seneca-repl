@@ -109,7 +109,7 @@ and [Why several ways to connect](docs/explanation/why-several-ways-to-connect.m
 
 * Questions and bug reports: [GitHub issues](https://github.com/senecajs/seneca-repl/issues).
 * Seneca documentation: [senecajs.org](https://senecajs.org) and the
-  [Seneca 4 documentation](https://github.com/senecajs/seneca/blob/master/docs/README.md).
+  [Seneca 4 documentation](https://github.com/senecajs/seneca/blob/main/docs/README.md).
 * Commercial support: [Voxgig](https://www.voxgig.com).
 
 ## API
