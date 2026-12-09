@@ -395,228 +395,223 @@ describe('repl', function () {
     await Promise.all([c1.closed, c2.closed])
   })
 
-  it(
-    'interaction',
-    { timeout: 19999 * tmx },
-    async function () {
-      return new Promise((good, bad) => {
-        Seneca({ legacy: false })
-          // .test()
-          .quiet()
-          // By package name: Seneca tries the prefix seneca- first, so
-          // 'entity' would load seneca-entity (28 does not load on Seneca 4)
-          // wherever it is installed. @seneca/entity-util 4 no longer has a
-          // seneca-entity peer dependency that would install it.
-          .use('@seneca/entity')
-          .use('@seneca/entity-util', { when: { active: true } })
-          .add('a:1', function (msg, reply) {
-            reply({ x: msg.x })
-          })
-          .add('e:1', function (msg, reply) {
-            reply(new Error('eek'))
-          })
-          .use('..', { port: 0 })
+  it('interaction', { timeout: 19999 * tmx }, async function () {
+    return new Promise((good, bad) => {
+      Seneca({ legacy: false })
+        // .test()
+        .quiet()
+        // By package name: Seneca tries the prefix seneca- first, so
+        // 'entity' would load seneca-entity (28 does not load on Seneca 4)
+        // wherever it is installed. @seneca/entity-util 4 no longer has a
+        // seneca-entity peer dependency that would install it.
+        .use('@seneca/entity')
+        .use('@seneca/entity-util', { when: { active: true } })
+        .add('a:1', function (msg, reply) {
+          reply({ x: msg.x })
+        })
+        .add('e:1', function (msg, reply) {
+          reply(new Error('eek'))
+        })
+        .use('..', { port: 0 })
 
-          .act('sys:repl,add:cmd', {
-            name: 'foo',
-            // action: function (cmd, argtext, context, options, respond) {
-            action: function (spec) {
-              return spec.respond(null, 'FOO:' + spec.argstr)
+        .act('sys:repl,add:cmd', {
+          name: 'foo',
+          // action: function (cmd, argtext, context, options, respond) {
+          action: function (spec) {
+            return spec.respond(null, 'FOO:' + spec.argstr)
+          },
+        })
+
+        .ready(function () {
+          let si = this
+
+          var addr = this.export('repl/address')
+          var sock = Net.connect(addr.port, addr.host)
+
+          var result
+          sock.on('data', function (buffer) {
+            result += buffer.toString('ascii')
+          })
+
+          // NOTE: \n needed at end
+          var conversation = [
+            {
+              send: 'console.log(this)\n',
+              expect: '{',
             },
-          })
 
-          .ready(function () {
-            let si = this
+            {
+              send: 'set foo.bar 1\nseneca.options().foo\n',
+              expect: 'bar',
+            },
+            {
+              send: 'set zed qazwsxedcrfv\n',
+              expect: '',
+            },
+            {
+              send: 'get zed\n',
+              expect: 'qazwsxedcrfv',
+            },
+            {
+              send: 'list\n',
+              expect: "{ cmd: 'close', sys: 'seneca' }",
+            },
+            {
+              send: 'stats\n',
+              expect: 'start',
+            },
+            {
+              send: 'list\n',
+              expect: "sys: 'seneca'",
+            },
+            {
+              send: 'a:1,x:2\n',
+              expect: 'x: 2',
+            },
+            {
+              send: 'last\n',
+              expect: 'x: 2',
+            },
+            {
+              send: 'alias a1x3 a:1,x:3\n',
+              // expect: 'seneca',
+              expect: '',
+            },
+            {
+              send: 'a1x3\n',
+              expect: 'x: 3',
+            },
+            {
+              send: 'e:1\n',
+              expect: 'eek',
+            },
+            {
+              send: 'foo bar\n',
+              expect: 'FOO: bar',
+            },
+            {
+              send: 'a=1\n',
+              expect: '1',
+            },
+            {
+              send: 'a:`$.a`,x:2\n',
+              expect: 'x: 2',
+            },
+            {
+              send: '1+1\n',
+              expect: '2',
+            },
+            {
+              send: 'save$ foo x:1\n',
+              expect: /Entity.*x: 1/s,
+            },
+            {
+              send: 'save$ foo x:2\n',
+              expect: /Entity.*x: 2/s,
+            },
+            {
+              send: 'list$ foo\n',
+              expect: /Entity.*x: 1.*x: 2/s,
+            },
+            {
+              send: 'b={x:1}\n',
+              expect: '{ x: 1 }',
+            },
+            {
+              send: 'data b\n',
+              expect: '{"x":1}',
+            },
+            {
+              send: 'a:1,x:2\n',
+              expect: 'x: 2',
+            },
+            {
+              send: 'trace\n',
+              expect: '',
+            },
+            {
+              send: 'a:1,x:4\n',
+              expect: /IN .*a: 1.*x: 4.*OUT .*x: 4/s,
+            },
+            {
+              send: 'trace\n',
+              expect: '',
+            },
+            {
+              send: 'log\n',
+              expect: '',
+            },
+            {
+              send: 'a:1,x:5\n',
+              expect: /LOG: .*x: 5/s,
+            },
+            {
+              send: 'log\n',
+              expect: '',
+            },
+            {
+              send: 'a:1,x:6\n',
+              expect: 'x: 6',
+            },
+            {
+              send: '.clear\n',
+              expect: 'Clearing context',
+            },
+            {
+              send: 'typeof seneca\n',
+              expect: "'object'",
+            },
+            {
+              send: 'a:1,x:7\n',
+              expect: 'x: 7',
+            },
+          ]
 
-            var addr = this.export('repl/address')
-            var sock = Net.connect(addr.port, addr.host)
+          // Close the instance on failure too, so that the process exits.
+          function fail(err) {
+            sock.destroy()
+            si.close(() => bad(err))
+          }
 
-            var result
-            sock.on('data', function (buffer) {
-              result += buffer.toString('ascii')
-            })
-
-            // NOTE: \n needed at end
-            var conversation = [
-              {
-                send: 'console.log(this)\n',
-                expect: '{',
-              },
-
-              {
-                send: 'set foo.bar 1\nseneca.options().foo\n',
-                expect: 'bar',
-              },
-              {
-                send: 'set zed qazwsxedcrfv\n',
-                expect: '',
-              },
-              {
-                send: 'get zed\n',
-                expect: 'qazwsxedcrfv',
-              },
-              {
-                send: 'list\n',
-                expect: "{ cmd: 'close', sys: 'seneca' }",
-              },
-              {
-                send: 'stats\n',
-                expect: 'start',
-              },
-              {
-                send: 'list\n',
-                expect: "sys: 'seneca'",
-              },
-              {
-                send: 'a:1,x:2\n',
-                expect: 'x: 2',
-              },
-              {
-                send: 'last\n',
-                expect: 'x: 2',
-              },
-              {
-                send: 'alias a1x3 a:1,x:3\n',
-                // expect: 'seneca',
-                expect: '',
-              },
-              {
-                send: 'a1x3\n',
-                expect: 'x: 3',
-              },
-              {
-                send: 'e:1\n',
-                expect: 'eek',
-              },
-              {
-                send: 'foo bar\n',
-                expect: 'FOO: bar',
-              },
-              {
-                send: 'a=1\n',
-                expect: '1',
-              },
-              {
-                send: 'a:`$.a`,x:2\n',
-                expect: 'x: 2',
-              },
-              {
-                send: '1+1\n',
-                expect: '2',
-              },
-              {
-                send: 'save$ foo x:1\n',
-                expect: /Entity.*x: 1/s,
-              },
-              {
-                send: 'save$ foo x:2\n',
-                expect: /Entity.*x: 2/s,
-              },
-              {
-                send: 'list$ foo\n',
-                expect: /Entity.*x: 1.*x: 2/s,
-              },
-              {
-                send: 'b={x:1}\n',
-                expect: '{ x: 1 }',
-              },
-              {
-                send: 'data b\n',
-                expect: '{"x":1}',
-              },
-              {
-                send: 'a:1,x:2\n',
-                expect: 'x: 2',
-              },
-              {
-                send: 'trace\n',
-                expect: '',
-              },
-              {
-                send: 'a:1,x:4\n',
-                expect: /IN .*a: 1.*x: 4.*OUT .*x: 4/s,
-              },
-              {
-                send: 'trace\n',
-                expect: '',
-              },
-              {
-                send: 'log\n',
-                expect: '',
-              },
-              {
-                send: 'a:1,x:5\n',
-                expect: /LOG: .*x: 5/s,
-              },
-              {
-                send: 'log\n',
-                expect: '',
-              },
-              {
-                send: 'a:1,x:6\n',
-                expect: 'x: 6',
-              },
-              {
-                send: '.clear\n',
-                expect: 'Clearing context',
-              },
-              {
-                send: 'typeof seneca\n',
-                expect: "'object'",
-              },
-              {
-                send: 'a:1,x:7\n',
-                expect: 'x: 7',
-              },
-            ]
-
-            // Close the instance on failure too, so that the process exits.
-            function fail(err) {
+          function nextStep() {
+            var step = conversation.shift()
+            if (!step) {
               sock.destroy()
-              si.close(() => bad(err))
+              return si.close(good)
             }
 
-            function nextStep() {
-              var step = conversation.shift()
-              if (!step) {
-                sock.destroy()
-                return si.close(good)
-              }
+            result = ''
 
-              result = ''
-
-              sock.write(step.send)
-              setTimeout(function () {
-                try {
-                  if (null != step.expect) {
-                    if ('string' === typeof step.expect) {
-                      assertIncludes(result, step.expect)
-                    } else if (step.expect instanceof RegExp) {
-                      assert.match(result, step.expect)
-                    }
-                  }
-                } catch (err) {
-                  return fail(err)
-                }
-                nextStep()
-              }, 222 * tmx)
-            }
-
-            sock.write('hello\n')
+            sock.write(step.send)
             setTimeout(function () {
               try {
-                assertIncludes(result, 'version')
+                if (null != step.expect) {
+                  if ('string' === typeof step.expect) {
+                    assertIncludes(result, step.expect)
+                  } else if (step.expect instanceof RegExp) {
+                    assert.match(result, step.expect)
+                  }
+                }
               } catch (err) {
                 return fail(err)
               }
               nextStep()
             }, 222 * tmx)
-          })
-      })
-    },
-  )
-})
+          }
 
+          sock.write('hello\n')
+          setTimeout(function () {
+            try {
+              assertIncludes(result, 'version')
+            } catch (err) {
+              return fail(err)
+            }
+            nextStep()
+          }, 222 * tmx)
+        })
+    })
+  })
+})
 
 // What jest's toContain checked on a string: text is a string that
 // includes part.
